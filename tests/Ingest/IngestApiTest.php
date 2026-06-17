@@ -63,15 +63,18 @@ final class IngestApiTest extends ApiTestCase
     }
 
     #[Test]
-    public function ingestMissingProfileThrowsValidationException(): void
+    public function ingestWithoutProfileIsAllowed(): void
     {
-        [$mock] = $this->mockApiClient();
-
-        $this->expectException(ValidationException::class);
+        // profile is optional — Brightcove falls back to the account default.
+        [$mock, $log] = $this->mockApiClient(['id' => 'job-1']);
 
         (new IngestApi($mock))->ingest('vid123', [
             'master' => ['url' => 'https://example.com/source.mp4'],
         ]);
+
+        $this->assertSame('POST', $log[0]['method']);
+        $this->assertArrayNotHasKey('profile', $log[0]['body']);
+        $this->assertSame('https://example.com/source.mp4', $log[0]['body']['master']['url']);
     }
 
     #[Test]

@@ -54,10 +54,11 @@ final class IngestApi
      * Submit an ingest request for an existing video.
      *
      * Required parameters:
-     *   - profile  string  Ingest profile name (e.g. "multi-platform-standard-static")
      *   - master   array   Source definition — must include at least `url`
      *
      * Optional parameters:
+     *   - profile          string  Ingest profile name (e.g. "multi-platform-standard-static").
+     *                               When omitted, Brightcove uses the account's default profile.
      *   - text_tracks      array   VTT caption/chapter tracks
      *   - audio_tracks     array   Additional audio tracks
      *   - poster           array   Poster image source
@@ -72,7 +73,6 @@ final class IngestApi
     {
         Validator::validate(array_merge($params, ['video_id' => $videoId]), [
             'video_id' => ['required' => true],
-            'profile'  => ['required' => true],
             'master'   => ['required' => true, 'type' => 'map'],
         ]);
 
