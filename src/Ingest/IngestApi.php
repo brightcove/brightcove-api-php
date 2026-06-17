@@ -90,6 +90,37 @@ final class IngestApi
     }
 
     /**
+     * Submit an ingest request that adds assets to an existing video WITHOUT a
+     * new master/transcode — e.g. a poster, thumbnail, captured images, or text
+     * tracks. Unlike {@see ingest()}, `profile` and `master` are not required.
+     *
+     * Examples:
+     *   $ingest->addAssets($id, ['poster'    => ['url' => '…', 'height' => 720]]);
+     *   $ingest->addAssets($id, ['thumbnail' => ['url' => '…']]);
+     *   $ingest->addAssets($id, ['text_tracks' => [['url' => '…', 'srclang' => 'en', 'kind' => 'captions']]]);
+     *
+     * @param array<string, mixed> $params  Any ingest-request body (poster,
+     *                                       thumbnail, images, text_tracks, callbacks, …)
+     * @param array<string, mixed> $options
+     */
+    public function addAssets(string $videoId, array $params, array $options = []): ApiResponse
+    {
+        Validator::validate(['video_id' => $videoId], ['video_id' => ['required' => true]]);
+
+        $accountId = $this->client->getAccount($options['account'] ?? null)->accountId;
+        $url       = self::BASE . "/{$accountId}/videos/{$videoId}/ingest-requests";
+
+        return $this->client->request(
+            method:      'POST',
+            url:         $url,
+            body:        $params,
+            accountName: $options['account'] ?? null,
+            useCache:    false,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    /**
      * Retrieve the status of a specific ingest job.
      *
      * @param array<string, mixed> $options
