@@ -10,8 +10,14 @@ use Brightcove\Auth\OAuthClient;
 use Brightcove\Exceptions\BrightcoveException;
 use Brightcove\Exceptions\ConnectionException;
 use Brightcove\Exceptions\RateLimitException;
-use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\HttpFactory;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\UriFactoryInterface;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -23,13 +29,24 @@ use Psr\SimpleCache\CacheInterface;
  *  - Exponential-backoff retry on HTTP 429 (when retry is enabled)
  *  - Uniform ApiResponse wrapping
  *  - Surfacing Brightcove API errors as typed exceptions
+ *
+ * Transport is a PSR-18 {@see ClientInterface}; requests are built with PSR-17
+ * factories. Both default to Guzzle, but a host can inject its own — e.g. a
+ * WordPress adapter wrapping wp_remote_request() — to reuse the host's HTTP
+ * stack (proxy config, filters, VIP-safe wrappers, …).
+ *
+ * Per-request timeout is honoured when the transport is a native Guzzle client
+ * (PSR-18 sendRequest() carries no options). A custom PSR-18 client is expected
+ * to manage its own timeout.
  */
 final class ApiClient implements ApiClientInterface
 {
     private const MAX_RETRIES = 5;
 
-    private readonly Client $http;
-    private readonly ?Client $injectedHttp;
+    private readonly ClientInterface $httpClient;
+    private readonly RequestFactoryInterface $requestFactory;
+    private readonly StreamFactoryInterface $streamFactory;
+    private readonly UriFactoryInterface $uriFactory;
 
     /** @var array<string, Account> */
     private array $accounts;
@@ -43,12 +60,24 @@ final class ApiClient implements ApiClientInterface
         private readonly bool $retry = false,
         private readonly ?CacheInterface $cache = null,
         private readonly ?int $defaultTimeout = null,
-        ?Client $http = null,
+        ?ClientInterface $httpClient = null,
         private readonly ?CacheInterface $tokenCache = null,
+        ?RequestFactoryInterface $requestFactory = null,
+        ?StreamFactoryInterface $streamFactory = null,
+        ?UriFactoryInterface $uriFactory = null,
     ) {
-        $this->accounts      = $accounts;
-        $this->injectedHttp  = $http;
-        $this->http          = $http ?? new Client(['http_errors' => false]);
+        // A single Guzzle HttpFactory satisfies all three PSR-17 factory
+        // interfaces; only built if any factory was not supplied.
+        $factory = ($requestFactory === null || $streamFactory === null || $uriFactory === null)
+            ? new HttpFactory()
+            : null;
+
+        $this->httpClient     = $httpClient ?? new \GuzzleHttp\Client();
+        $this->requestFactory = $requestFactory ?? $factory;
+        $this->streamFactory  = $streamFactory ?? $factory;
+        $this->uriFactory     = $uriFactory ?? $factory;
+
+        $this->accounts = $accounts;
 
         foreach ($accounts as $name => $account) {
             $this->oauthClients[$name] = $this->buildOAuthClient($account);
@@ -68,7 +97,9 @@ final class ApiClient implements ApiClientInterface
     {
         return new OAuthClient(
             account: $account,
-            http: $this->injectedHttp,
+            httpClient: $this->httpClient,
+            requestFactory: $this->requestFactory,
+            streamFactory: $this->streamFactory,
             cache: $this->tokenCache,
             cacheKey: $this->tokenCache !== null ? self::buildTokenCacheKey($account) : null,
         );
@@ -167,35 +198,29 @@ final class ApiClient implements ApiClientInterface
         ?int $timeout,
         array $authHeaders,
     ): ApiResponse {
-        $headers = ['Accept' => 'application/json'];
-        if (empty($authHeaders)) {
-            $headers['Authorization'] = $oauthClient->getToken()->bearerHeader();
-        } else {
-            $headers = array_merge($headers, $authHeaders);
+        $uri = $this->uriFactory->createUri($url);
+        if (!empty($queryParams)) {
+            $uri = $uri->withQuery(http_build_query($queryParams));
         }
 
-        $options = [
-            'headers'     => $headers,
-            'timeout'     => $timeout ?? $this->defaultTimeout ?? 30,
-            'http_errors' => false,
-        ];
+        $request = $this->requestFactory->createRequest($method, $uri)
+            ->withHeader('Accept', 'application/json');
 
-        if (!empty($queryParams)) {
-            $options['query'] = $queryParams;
+        if (empty($authHeaders)) {
+            $request = $request->withHeader('Authorization', $oauthClient->getToken()->bearerHeader());
+        } else {
+            foreach ($authHeaders as $name => $value) {
+                $request = $request->withHeader($name, $value);
+            }
         }
 
         if ($body !== null) {
-            $options['json'] = $body;
+            $request = $request
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody($this->streamFactory->createStream((string) json_encode($body)));
         }
 
-        try {
-            $httpResponse = $this->http->request($method, $url, $options);
-        } catch (GuzzleException $e) {
-            throw new ConnectionException(
-                'Unable to connect to Brightcove: ' . $e->getMessage(),
-                previous: $e,
-            );
-        }
+        $httpResponse = $this->send($request, $timeout);
 
         $statusCode   = $httpResponse->getStatusCode();
         $responseBody = $statusCode === 204 ? null : json_decode((string) $httpResponse->getBody(), true);
@@ -207,6 +232,32 @@ final class ApiClient implements ApiClientInterface
         $this->assertNoApiError($responseBody);
 
         return new ApiResponse($statusCode, $url, $method, $responseBody);
+    }
+
+    /**
+     * Dispatch a PSR-7 request through the transport.
+     *
+     * Native Guzzle clients accept per-request options, so the effective
+     * timeout is applied there. Any other PSR-18 client is sent via the
+     * options-free sendRequest() and is responsible for its own timeout.
+     */
+    private function send(\Psr\Http\Message\RequestInterface $request, ?int $timeout): \Psr\Http\Message\ResponseInterface
+    {
+        try {
+            if ($this->httpClient instanceof GuzzleClientInterface) {
+                return $this->httpClient->send($request, [
+                    'timeout'     => $timeout ?? $this->defaultTimeout ?? 30,
+                    'http_errors' => false,
+                ]);
+            }
+
+            return $this->httpClient->sendRequest($request);
+        } catch (ClientExceptionInterface | GuzzleException $e) {
+            throw new ConnectionException(
+                'Unable to connect to Brightcove: ' . $e->getMessage(),
+                previous: $e,
+            );
+        }
     }
 
     private function executeWithRetry(callable $fn, int $attempt): ApiResponse

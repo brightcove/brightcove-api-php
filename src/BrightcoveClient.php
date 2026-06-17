@@ -12,6 +12,10 @@ use Brightcove\Ingest\IngestApi;
 use Brightcove\Live\LiveApi;
 use Brightcove\Players\PlayersApi;
 use Brightcove\Playback\PlaybackApi;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\UriFactoryInterface;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -52,10 +56,18 @@ final class BrightcoveClient
      *     timeout?: int|null,
      *     playbackPolicyKey?: string|null,
      *     tokenCache?: CacheInterface|null,
+     *     httpClient?: ClientInterface|null,
+     *     requestFactory?: RequestFactoryInterface|null,
+     *     streamFactory?: StreamFactoryInterface|null,
+     *     uriFactory?: UriFactoryInterface|null,
      * } $options
      *
      * `cache` caches HTTP GET responses; `tokenCache` persists OAuth access
      * tokens across PHP requests. They can be the same instance or distinct.
+     *
+     * `httpClient` (PSR-18) and the PSR-17 `requestFactory`/`streamFactory`/
+     * `uriFactory` let a host inject its own transport — e.g. a WordPress
+     * adapter over wp_remote_request(). All default to Guzzle when omitted.
      */
     public function __construct(
         string $accountId,
@@ -75,7 +87,11 @@ final class BrightcoveClient
             retry: $options['retry'] ?? false,
             cache: $options['cache'] ?? null,
             defaultTimeout: $options['timeout'] ?? null,
+            httpClient: $options['httpClient'] ?? null,
             tokenCache: $options['tokenCache'] ?? null,
+            requestFactory: $options['requestFactory'] ?? null,
+            streamFactory: $options['streamFactory'] ?? null,
+            uriFactory: $options['uriFactory'] ?? null,
         );
 
         $this->cms         = new CmsApi($this->apiClient);
