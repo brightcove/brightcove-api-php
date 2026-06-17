@@ -100,7 +100,7 @@ abstract class ApiTestCase extends TestCase
         $apiClient = new ApiClient(
             accounts:           [self::DEFAULT_NAME => $account],
             defaultAccountName: self::DEFAULT_NAME,
-            http:               $http,
+            httpClient:         $http,
         );
 
         return [$apiClient, $mockHandler];
