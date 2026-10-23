@@ -106,6 +106,15 @@ final class FoldersApiTest extends ApiTestCase
     }
 
     #[Test]
+    public function listVideosForwardsQueryParams(): void
+    {
+        [$mock, $log] = $this->mockApiClient([]);
+        (new FoldersApi($mock))->listVideos('f1', ['limit' => 10, 'offset' => 20]);
+
+        $this->assertSame(['limit' => 10, 'offset' => 20], $log[0]['queryParams']);
+    }
+
+    #[Test]
     public function addVideoMakesPutToFolderVideoEndpoint(): void
     {
         [$mock, $log] = $this->mockApiClient(null, 204);

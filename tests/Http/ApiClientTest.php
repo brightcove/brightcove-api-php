@@ -57,7 +57,7 @@ final class ApiClientTest extends ApiTestCase
         $apiClient = new \Brightcove\Http\ApiClient(
             accounts:           [self::DEFAULT_NAME => $account],
             defaultAccountName: self::DEFAULT_NAME,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $apiClient->request('POST', 'https://example.com/videos', body: ['name' => 'My Video']);
@@ -97,7 +97,7 @@ final class ApiClientTest extends ApiTestCase
         $apiClient = new \Brightcove\Http\ApiClient(
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $apiClient->request('GET', 'https://example.com/test');
@@ -122,7 +122,7 @@ final class ApiClientTest extends ApiTestCase
         $apiClient = new \Brightcove\Http\ApiClient(
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $apiClient->request(
@@ -178,7 +178,7 @@ final class ApiClientTest extends ApiTestCase
         $apiClient = new \Brightcove\Http\ApiClient(
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $this->expectException(ConnectionException::class);
@@ -222,7 +222,7 @@ final class ApiClientTest extends ApiTestCase
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
             cache:              $cache,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $response = $apiClient->request('GET', 'https://example.com/v');
@@ -256,7 +256,7 @@ final class ApiClientTest extends ApiTestCase
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
             cache:              $cache,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $apiClient->request('GET', 'https://example.com/v');
@@ -280,10 +280,71 @@ final class ApiClientTest extends ApiTestCase
             accounts:           [self::DEFAULT_NAME => $this->testAccount()],
             defaultAccountName: self::DEFAULT_NAME,
             cache:              $cache,
-            http:               $http,
+            httpClient:         $http,
         );
 
         $apiClient->request('POST', 'https://example.com/videos', body: ['name' => 'Test']);
+    }
+
+    // -------------------------------------------------------------------------
+    // Injected (non-Guzzle) PSR-18 transport
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function injectedPsr18ClientIsUsedViaSendRequest(): void
+    {
+        // A non-Guzzle PSR-18 client (the path a WordPress wp_remote_* adapter
+        // would take). Requests must flow through ClientInterface::sendRequest().
+        $mock = new \Http\Mock\Client();
+        $mock->addResponse(new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
+            'access_token' => 'psr18-token',
+            'token_type'   => 'Bearer',
+            'expires_in'   => 300,
+        ])));
+        $mock->addResponse(new Response(200, ['Content-Type' => 'application/json'], (string) json_encode(['id' => 'v1'])));
+
+        $apiClient = new \Brightcove\Http\ApiClient(
+            accounts:           [self::DEFAULT_NAME => $this->testAccount()],
+            defaultAccountName: self::DEFAULT_NAME,
+            httpClient:         $mock,
+        );
+
+        $response = $apiClient->request('GET', 'https://example.com/videos', queryParams: ['limit' => 1]);
+
+        $this->assertSame(200, $response->statusCode);
+        $this->assertSame(['id' => 'v1'], $response->data);
+
+        // Two requests: OAuth token + the API call, both through the injected client.
+        $requests = $mock->getRequests();
+        $this->assertCount(2, $requests);
+
+        $apiRequest = $requests[1];
+        $this->assertSame('GET', $apiRequest->getMethod());
+        $this->assertSame('limit=1', $apiRequest->getUri()->getQuery());
+        $this->assertStringStartsWith('Bearer ', $apiRequest->getHeaderLine('Authorization'));
+    }
+
+    #[Test]
+    public function injectedPsr18ClientTransportErrorBecomesConnectionException(): void
+    {
+        $mock = new \Http\Mock\Client();
+        $mock->addException(new class ('down') extends \RuntimeException implements \Psr\Http\Client\ClientExceptionInterface {});
+
+        $apiClient = new \Brightcove\Http\ApiClient(
+            accounts:           [self::DEFAULT_NAME => $this->testAccount()],
+            defaultAccountName: self::DEFAULT_NAME,
+            httpClient:         $mock,
+        );
+
+        $this->expectException(ConnectionException::class);
+
+        // authHeaders bypass OAuth, so the API request is the only HTTP call and
+        // its PSR-18 transport error must surface as a ConnectionException.
+        $apiClient->request(
+            'GET',
+            'https://example.com/videos',
+            authHeaders: ['Authorization' => 'BCOV-Policy k'],
+        );
     }
 
     // -------------------------------------------------------------------------

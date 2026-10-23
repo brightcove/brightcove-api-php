@@ -27,7 +27,7 @@ final class OAuthClientCacheTest extends ApiTestCase
     {
         $mockHandler = new MockHandler($responses);
         $http        = new GuzzleClient(['handler' => HandlerStack::create($mockHandler)]);
-        $oauthClient = new OAuthClient($this->testAccount(), $http, $cache, self::CACHE_KEY);
+        $oauthClient = new OAuthClient($this->testAccount(), $http, cache: $cache, cacheKey: self::CACHE_KEY);
 
         return [$oauthClient, $mockHandler];
     }
