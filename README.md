@@ -2,7 +2,7 @@
 
 A modern PHP wrapper for the Brightcove **CMS**, **Analytics**, **Dynamic Ingest**, **Playback**, **Players**, **In-Page Experiences**, and **Live** APIs.
 
-A single `BrightcoveClient` handles OAuth automatically (token fetch, caching, and refresh) and exposes each API as a typed property. Requires **PHP 8.1+**.
+A single `BrightcoveClient` handles OAuth automatically (token fetch, caching, and refresh) and exposes each API as a typed property. Requires **PHP 8.3.36, 8.4.27 or 8.5.12 or newer** (the first releases of each branch with the fix for CVE-2026-109618 and CVE-2026-109619; PHP 8.1 and 8.2 are not supported).
 
 ## Installation
 
