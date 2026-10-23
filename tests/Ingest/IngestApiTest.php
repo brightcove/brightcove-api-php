@@ -63,15 +63,18 @@ final class IngestApiTest extends ApiTestCase
     }
 
     #[Test]
-    public function ingestMissingProfileThrowsValidationException(): void
+    public function ingestWithoutProfileIsAllowed(): void
     {
-        [$mock] = $this->mockApiClient();
-
-        $this->expectException(ValidationException::class);
+        // profile is optional — Brightcove falls back to the account default.
+        [$mock, $log] = $this->mockApiClient(['id' => 'job-1']);
 
         (new IngestApi($mock))->ingest('vid123', [
             'master' => ['url' => 'https://example.com/source.mp4'],
         ]);
+
+        $this->assertSame('POST', $log[0]['method']);
+        $this->assertArrayNotHasKey('profile', $log[0]['body']);
+        $this->assertSame('https://example.com/source.mp4', $log[0]['body']['master']['url']);
     }
 
     #[Test]
@@ -151,5 +154,45 @@ final class IngestApiTest extends ApiTestCase
         $this->expectException(ValidationException::class);
 
         (new IngestApi($mock))->listJobs('');
+    }
+
+    // -------------------------------------------------------------------------
+    // addAssets (single-asset ingest: poster / thumbnail / text tracks)
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function addAssetsPostsToIngestRequestsWithoutRequiringProfileOrMaster(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['id' => 'job-1']);
+        (new IngestApi($mock))->addAssets('v1', ['poster' => ['url' => 'https://example.com/p.jpg', 'height' => 720]]);
+
+        $this->assertSame('POST', $log[0]['method']);
+        $this->assertSame($this->ingestBase() . '/videos/v1/ingest-requests', $log[0]['url']);
+        $this->assertSame('https://example.com/p.jpg', $log[0]['body']['poster']['url']);
+        $this->assertArrayNotHasKey('profile', $log[0]['body']);
+        $this->assertArrayNotHasKey('master', $log[0]['body']);
+        $this->assertFalse($log[0]['useCache']);
+    }
+
+    #[Test]
+    public function addAssetsSupportsTextTracks(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['id' => 'job-2']);
+        (new IngestApi($mock))->addAssets('v1', [
+            'text_tracks' => [['url' => 'https://example.com/en.vtt', 'srclang' => 'en', 'kind' => 'captions']],
+        ]);
+
+        $this->assertSame('POST', $log[0]['method']);
+        $this->assertSame('en', $log[0]['body']['text_tracks'][0]['srclang']);
+    }
+
+    #[Test]
+    public function addAssetsMissingVideoIdThrowsValidationException(): void
+    {
+        [$mock] = $this->mockApiClient();
+
+        $this->expectException(ValidationException::class);
+
+        (new IngestApi($mock))->addAssets('', ['poster' => ['url' => 'https://example.com/p.jpg']]);
     }
 }

@@ -274,6 +274,95 @@ final class VideosApi
     }
 
     // -------------------------------------------------------------------------
+    // Multilingual variants
+    // -------------------------------------------------------------------------
+
+    /**
+     * List all metadata variants (per-language overrides) for a video.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function variants(string $videoId, array $options = []): ApiResponse
+    {
+        Validator::validate(['video_id' => $videoId], ['video_id' => ['required' => true]]);
+
+        return $this->client->request(
+            method:      'GET',
+            url:         $this->url("/videos/{$videoId}/variants", $options),
+            accountName: $options['account'] ?? null,
+            useCache:    $options['cache'] ?? true,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    /**
+     * Get the variant for a single language.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function getVariant(string $videoId, string $language, array $options = []): ApiResponse
+    {
+        Validator::validate(
+            ['video_id' => $videoId, 'language' => $language],
+            ['video_id' => ['required' => true], 'language' => ['required' => true]],
+        );
+
+        return $this->client->request(
+            method:      'GET',
+            url:         $this->url("/videos/{$videoId}/variants/{$language}", $options),
+            accountName: $options['account'] ?? null,
+            useCache:    $options['cache'] ?? true,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    /**
+     * Create a new language variant. `$params` must include `language`.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $options
+     */
+    public function createVariant(string $videoId, array $params, array $options = []): ApiResponse
+    {
+        Validator::validate(
+            array_merge($params, ['video_id' => $videoId]),
+            ['video_id' => ['required' => true], 'language' => ['required' => true]],
+        );
+
+        return $this->client->request(
+            method:      'POST',
+            url:         $this->url("/videos/{$videoId}/variants", $options),
+            body:        $params,
+            accountName: $options['account'] ?? null,
+            useCache:    false,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    /**
+     * Update the variant for a single language.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $options
+     */
+    public function updateVariant(string $videoId, string $language, array $params, array $options = []): ApiResponse
+    {
+        Validator::validate(
+            ['video_id' => $videoId, 'language' => $language],
+            ['video_id' => ['required' => true], 'language' => ['required' => true]],
+        );
+
+        return $this->client->request(
+            method:      'PATCH',
+            url:         $this->url("/videos/{$videoId}/variants/{$language}", $options),
+            body:        $params,
+            accountName: $options['account'] ?? null,
+            useCache:    false,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    // -------------------------------------------------------------------------
     // Playlist references
     // -------------------------------------------------------------------------
 

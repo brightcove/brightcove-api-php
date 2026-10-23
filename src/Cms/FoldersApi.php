@@ -113,17 +113,19 @@ final class FoldersApi
     // -------------------------------------------------------------------------
 
     /**
-     * List all videos assigned to the given folder.
+     * List videos assigned to the given folder.
      *
+     * @param array<string, mixed> $params  Query params (limit, offset, q, sort, …)
      * @param array<string, mixed> $options
      */
-    public function listVideos(string $folderId, array $options = []): ApiResponse
+    public function listVideos(string $folderId, array $params = [], array $options = []): ApiResponse
     {
         Validator::validate(['folder_id' => $folderId], ['folder_id' => ['required' => true]]);
 
         return $this->client->request(
             method:      'GET',
             url:         $this->url("/folders/{$folderId}/videos", $options),
+            queryParams: $params,
             accountName: $options['account'] ?? null,
             useCache:    $options['cache'] ?? true,
             timeout:     $options['timeout'] ?? null,
