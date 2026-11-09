@@ -12,6 +12,7 @@ use Brightcove\Ingest\IngestApi;
 use Brightcove\Live\LiveApi;
 use Brightcove\Players\PlayersApi;
 use Brightcove\Playback\PlaybackApi;
+use Brightcove\Sites\SitesApi;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -40,6 +41,7 @@ final class BrightcoveClient
     public readonly PlaybackApi $playback;
     public readonly PlayersApi $players;
     public readonly ExperiencesApi $experiences;
+    public readonly SitesApi $sites;
     public readonly LiveApi $live;
 
     private ApiClient $apiClient;
@@ -100,6 +102,7 @@ final class BrightcoveClient
         $this->playback    = new PlaybackApi($this->apiClient, $options['playbackPolicyKey'] ?? null);
         $this->players     = new PlayersApi($this->apiClient);
         $this->experiences = new ExperiencesApi($this->apiClient);
+        $this->sites       = new SitesApi($this->apiClient);
         $this->live        = new LiveApi($this->apiClient);
     }
 
