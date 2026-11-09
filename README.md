@@ -57,7 +57,8 @@ Each property on the client maps to a Brightcove API:
 | `$bc->ingest`         | Dynamic Ingest             | `$bc->ingest->ingest('123', [...])`                       |
 | `$bc->playback`       | Playback (CDN-delivered)   | `$bc->playback->getVideo('123')`                          |
 | `$bc->players`        | Players                    | `$bc->players->list()`                                    |
-| `$bc->experiences`    | In-Page Experiences        | `$bc->experiences->list()`                                |
+| `$bc->experiences`    | Classic In-Page Experiences | `$bc->experiences->list()`                              |
+| `$bc->sites`          | Gallery Sites / builder embeds | `$bc->sites->urls('site-id')`                         |
 | `$bc->live`           | Live                       | `$bc->live->createJob([...])`                             |
 
 The CMS API is further grouped into `videos`, `playlists`, `folders`, `subscriptions`, and `customFields` (e.g. `$bc->cms->playlists->list()`).
@@ -103,6 +104,25 @@ $bc->playback->getVideo('123');
 $bc->playback->getVideoByReferenceId('my-ref');
 $bc->playback->searchVideos(['q' => 'tags:featured']);
 ```
+
+### Gallery Sites (portals and builder embeds)
+
+`$bc->sites` wraps the Gallery sites API. Builder embeds (the modern `*_ipx`
+templates) are Gallery sites, so resolve their public embed URL with `urls()`:
+
+```php
+$sites = $bc->sites->list()->data['items'];
+
+// The first URL is the default builder-embed URL; custom domains follow.
+$urls = $bc->sites->urls('site-id', ['onlyActive' => true])->data;
+$embedUrl = $urls[0] ?? null;
+
+$bc->sites->publish('site-id');
+$bc->sites->unpublish('site-id');
+```
+
+Classic In-Page Experiences remain under `$bc->experiences`; the two products
+issue different records and must not be mixed.
 
 ## Working with responses
 
