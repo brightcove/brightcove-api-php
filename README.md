@@ -77,6 +77,25 @@ $bc->cms->videos->sources('123');
 $bc->cms->videos->images('123');
 ```
 
+### CMS — folders
+
+```php
+$bc->cms->folders->list();
+$bc->cms->folders->get('folder-id');
+$bc->cms->folders->create(['name' => 'My Folder']);
+$bc->cms->folders->update('folder-id', ['name' => 'Renamed']);
+
+// Videos in a folder: the SECOND argument is query params (limit, offset, q,
+// sort, …); request options go in the THIRD argument.
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20, 'sort' => '-created_at']);
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20], ['account' => 'partner', 'timeout' => 30]);
+```
+
+> **Changed in 1.0:** `FoldersApi::listVideos()` used to take request options
+> as its second argument. Options now go in the third argument; anything passed
+> second is sent to the CMS API as a query parameter. Move `account`, `cache`
+> and `timeout` from the second argument to the third.
+
 ### Analytics
 
 ```php
@@ -150,6 +169,15 @@ Most methods accept an `$options` array as their final argument:
 
 ```php
 $bc->cms->videos->get('123', ['account' => 'partner', 'timeout' => 30]);
+```
+
+Methods that take query params (every `list`-style method, including
+`$bc->cms->folders->listVideos()`) accept them **before** `$options`, which
+always stays last:
+
+```php
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20], ['account' => 'partner']);
+//                                       ^ query params      ^ request options
 ```
 
 ## Client options

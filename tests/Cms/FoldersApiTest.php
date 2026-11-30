@@ -115,6 +115,32 @@ final class FoldersApiTest extends ApiTestCase
     }
 
     #[Test]
+    public function listVideosAppliesRequestOptionsFromThirdArgument(): void
+    {
+        [$mock, $log] = $this->mockApiClient([]);
+        (new FoldersApi($mock))->listVideos(
+            'f1',
+            ['limit' => 10],
+            ['account' => 'partner', 'cache' => false],
+        );
+
+        $this->assertSame(['limit' => 10], $log[0]['queryParams']);
+        $this->assertSame('partner', $log[0]['accountName']);
+        $this->assertFalse($log[0]['useCache']);
+    }
+
+    #[Test]
+    public function listVideosDefaultsToCacheAndDefaultAccount(): void
+    {
+        [$mock, $log] = $this->mockApiClient([]);
+        (new FoldersApi($mock))->listVideos('f1');
+
+        $this->assertSame([], $log[0]['queryParams']);
+        $this->assertNull($log[0]['accountName']);
+        $this->assertTrue($log[0]['useCache']);
+    }
+
+    #[Test]
     public function addVideoMakesPutToFolderVideoEndpoint(): void
     {
         [$mock, $log] = $this->mockApiClient(null, 204);
