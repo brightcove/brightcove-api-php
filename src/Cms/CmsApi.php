@@ -23,6 +23,7 @@ final class CmsApi
     public readonly FoldersApi $folders;
     public readonly SubscriptionsApi $subscriptions;
     public readonly CustomFieldsApi $customFields;
+    public readonly LabelsApi $labels;
 
     public function __construct(ApiClientInterface $client)
     {
@@ -31,5 +32,6 @@ final class CmsApi
         $this->folders       = new FoldersApi($client);
         $this->subscriptions = new SubscriptionsApi($client);
         $this->customFields  = new CustomFieldsApi($client);
+        $this->labels        = new LabelsApi($client);
     }
 }

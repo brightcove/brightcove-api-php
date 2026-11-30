@@ -54,10 +54,11 @@ final class IngestApi
      * Submit an ingest request for an existing video.
      *
      * Required parameters:
-     *   - profile  string  Ingest profile name (e.g. "multi-platform-standard-static")
      *   - master   array   Source definition — must include at least `url`
      *
      * Optional parameters:
+     *   - profile          string  Ingest profile name (e.g. "multi-platform-standard-static").
+     *                               When omitted, Brightcove uses the account's default profile.
      *   - text_tracks      array   VTT caption/chapter tracks
      *   - audio_tracks     array   Additional audio tracks
      *   - poster           array   Poster image source
@@ -72,9 +73,39 @@ final class IngestApi
     {
         Validator::validate(array_merge($params, ['video_id' => $videoId]), [
             'video_id' => ['required' => true],
-            'profile'  => ['required' => true],
             'master'   => ['required' => true, 'type' => 'map'],
         ]);
+
+        $accountId = $this->client->getAccount($options['account'] ?? null)->accountId;
+        $url       = self::BASE . "/{$accountId}/videos/{$videoId}/ingest-requests";
+
+        return $this->client->request(
+            method:      'POST',
+            url:         $url,
+            body:        $params,
+            accountName: $options['account'] ?? null,
+            useCache:    false,
+            timeout:     $options['timeout'] ?? null,
+        );
+    }
+
+    /**
+     * Submit an ingest request that adds assets to an existing video WITHOUT a
+     * new master/transcode — e.g. a poster, thumbnail, captured images, or text
+     * tracks. Unlike {@see ingest()}, `profile` and `master` are not required.
+     *
+     * Examples:
+     *   $ingest->addAssets($id, ['poster'    => ['url' => '…', 'height' => 720]]);
+     *   $ingest->addAssets($id, ['thumbnail' => ['url' => '…']]);
+     *   $ingest->addAssets($id, ['text_tracks' => [['url' => '…', 'srclang' => 'en', 'kind' => 'captions']]]);
+     *
+     * @param array<string, mixed> $params  Any ingest-request body (poster,
+     *                                       thumbnail, images, text_tracks, callbacks, …)
+     * @param array<string, mixed> $options
+     */
+    public function addAssets(string $videoId, array $params, array $options = []): ApiResponse
+    {
+        Validator::validate(['video_id' => $videoId], ['video_id' => ['required' => true]]);
 
         $accountId = $this->client->getAccount($options['account'] ?? null)->accountId;
         $url       = self::BASE . "/{$accountId}/videos/{$videoId}/ingest-requests";

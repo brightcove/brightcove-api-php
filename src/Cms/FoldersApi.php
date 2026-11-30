@@ -113,17 +113,30 @@ final class FoldersApi
     // -------------------------------------------------------------------------
 
     /**
-     * List all videos assigned to the given folder.
+     * List videos assigned to the given folder.
      *
-     * @param array<string, mixed> $options
+     * The second argument is a query-params array, NOT the request-options
+     * array used by the rest of the library. Pass `account`, `cache` and
+     * `timeout` in the third argument:
+     *
+     *     $folders->listVideos('f1', ['limit' => 20, 'sort' => '-created_at']);
+     *     $folders->listVideos('f1', ['limit' => 20], ['account' => 'partner']);
+     *
+     * Passing request options second (the pre-1.0 signature) sends them to the
+     * CMS API as query parameters, so account switching, caching and timeouts
+     * are silently ignored.
+     *
+     * @param array<string, mixed> $params  Query params (limit, offset, q, sort, …)
+     * @param array<string, mixed> $options Request options: account, cache, timeout
      */
-    public function listVideos(string $folderId, array $options = []): ApiResponse
+    public function listVideos(string $folderId, array $params = [], array $options = []): ApiResponse
     {
         Validator::validate(['folder_id' => $folderId], ['folder_id' => ['required' => true]]);
 
         return $this->client->request(
             method:      'GET',
             url:         $this->url("/folders/{$folderId}/videos", $options),
+            queryParams: $params,
             accountName: $options['account'] ?? null,
             useCache:    $options['cache'] ?? true,
             timeout:     $options['timeout'] ?? null,

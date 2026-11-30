@@ -298,4 +298,62 @@ final class VideosApiTest extends ApiTestCase
         // URL should contain the other account's ID
         $this->assertStringContainsString('other-id', $log[0][1]);
     }
+
+    // -------------------------------------------------------------------------
+    // Multilingual variants
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function variantsMakesGetToVariantsEndpoint(): void
+    {
+        [$mock, $log] = $this->mockApiClient([]);
+        (new VideosApi($mock))->variants('v1');
+
+        $this->assertSame('GET', $log[0]['method']);
+        $this->assertSame($this->cmsBase() . '/videos/v1/variants', $log[0]['url']);
+    }
+
+    #[Test]
+    public function getVariantMakesGetToLanguageEndpoint(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['language' => 'es']);
+        (new VideosApi($mock))->getVariant('v1', 'es');
+
+        $this->assertSame('GET', $log[0]['method']);
+        $this->assertSame($this->cmsBase() . '/videos/v1/variants/es', $log[0]['url']);
+    }
+
+    #[Test]
+    public function createVariantMakesPostWithLanguage(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['language' => 'es']);
+        (new VideosApi($mock))->createVariant('v1', ['language' => 'es', 'name' => 'Hola']);
+
+        $this->assertSame('POST', $log[0]['method']);
+        $this->assertSame($this->cmsBase() . '/videos/v1/variants', $log[0]['url']);
+        $this->assertSame('es', $log[0]['body']['language']);
+        $this->assertFalse($log[0]['useCache']);
+    }
+
+    #[Test]
+    public function createVariantMissingLanguageThrowsValidationException(): void
+    {
+        [$mock] = $this->mockApiClient();
+
+        $this->expectException(\Brightcove\Exceptions\ValidationException::class);
+
+        (new VideosApi($mock))->createVariant('v1', ['name' => 'no language']);
+    }
+
+    #[Test]
+    public function updateVariantMakesPatchToLanguageEndpoint(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['language' => 'es']);
+        (new VideosApi($mock))->updateVariant('v1', 'es', ['name' => 'Hola']);
+
+        $this->assertSame('PATCH', $log[0]['method']);
+        $this->assertSame($this->cmsBase() . '/videos/v1/variants/es', $log[0]['url']);
+        $this->assertSame('Hola', $log[0]['body']['name']);
+        $this->assertFalse($log[0]['useCache']);
+    }
 }

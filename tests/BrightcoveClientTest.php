@@ -12,6 +12,7 @@ use Brightcove\Ingest\IngestApi;
 use Brightcove\Live\LiveApi;
 use Brightcove\Players\PlayersApi;
 use Brightcove\Playback\PlaybackApi;
+use Brightcove\Sites\SitesApi;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -122,6 +123,12 @@ final class BrightcoveClientTest extends TestCase
     public function experiencesPropertyIsAnExperiencesApiInstance(): void
     {
         $this->assertInstanceOf(ExperiencesApi::class, $this->makeClient()->experiences);
+    }
+
+    #[Test]
+    public function sitesPropertyIsASitesApiInstance(): void
+    {
+        $this->assertInstanceOf(SitesApi::class, $this->makeClient()->sites);
     }
 
     #[Test]

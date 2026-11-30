@@ -6,8 +6,11 @@ namespace Brightcove\Auth;
 
 use Brightcove\Account;
 use Brightcove\Exceptions\AuthenticationException;
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\HttpFactory;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 use Psr\SimpleCache\CacheException;
 use Psr\SimpleCache\CacheInterface;
 
@@ -17,21 +20,34 @@ use Psr\SimpleCache\CacheInterface;
  * Tokens are cached in memory and refreshed automatically when expired. If a
  * PSR-16 cache is supplied, tokens are also persisted across PHP requests so
  * long-running sites avoid re-authenticating on every page load.
+ *
+ * HTTP is performed through a PSR-18 client so the transport (Guzzle by
+ * default, or a host-native client such as a WordPress wp_remote_* adapter)
+ * can be injected.
  */
 final class OAuthClient
 {
     private const OAUTH_ENDPOINT = 'https://oauth.brightcove.com/v4/access_token';
 
     private ?AccessToken $token = null;
-    private readonly Client $http;
+
+    private readonly ClientInterface $httpClient;
+    private readonly RequestFactoryInterface $requestFactory;
+    private readonly StreamFactoryInterface $streamFactory;
 
     public function __construct(
         private readonly Account $account,
-        ?Client $http = null,
+        ?ClientInterface $httpClient = null,
+        ?RequestFactoryInterface $requestFactory = null,
+        ?StreamFactoryInterface $streamFactory = null,
         private readonly ?CacheInterface $cache = null,
         private readonly ?string $cacheKey = null,
     ) {
-        $this->http = $http ?? new Client(['http_errors' => false]);
+        $factory = ($requestFactory === null || $streamFactory === null) ? new HttpFactory() : null;
+
+        $this->httpClient     = $httpClient ?? new \GuzzleHttp\Client();
+        $this->requestFactory = $requestFactory ?? $factory;
+        $this->streamFactory  = $streamFactory ?? $factory;
     }
 
     /**
@@ -87,17 +103,18 @@ final class OAuthClient
     {
         $credentials = base64_encode($this->account->clientId . ':' . $this->account->clientSecret);
 
+        $request = $this->requestFactory
+            ->createRequest('POST', self::OAUTH_ENDPOINT)
+            ->withHeader('Authorization', 'Basic ' . $credentials)
+            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+            ->withHeader('Accept', 'application/json')
+            ->withBody($this->streamFactory->createStream(
+                http_build_query(['grant_type' => 'client_credentials']),
+            ));
+
         try {
-            $response = $this->http->post(self::OAUTH_ENDPOINT, [
-                'headers' => [
-                    'Authorization' => 'Basic ' . $credentials,
-                    'Content-Type'  => 'application/x-www-form-urlencoded',
-                ],
-                'form_params' => [
-                    'grant_type' => 'client_credentials',
-                ],
-            ]);
-        } catch (GuzzleException $e) {
+            $response = $this->httpClient->sendRequest($request);
+        } catch (ClientExceptionInterface $e) {
             throw new AuthenticationException(
                 'Failed to reach the Brightcove OAuth endpoint: ' . $e->getMessage(),
                 previous: $e,

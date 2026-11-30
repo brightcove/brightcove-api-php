@@ -2,7 +2,7 @@
 
 A modern PHP wrapper for the Brightcove **CMS**, **Analytics**, **Dynamic Ingest**, **Playback**, **Players**, **In-Page Experiences**, and **Live** APIs.
 
-A single `BrightcoveClient` handles OAuth automatically (token fetch, caching, and refresh) and exposes each API as a typed property. Requires **PHP 8.1+**.
+A single `BrightcoveClient` handles OAuth automatically (token fetch, caching, and refresh) and exposes each API as a typed property. Requires **PHP 8.3.36, 8.4.27 or 8.5.12 or newer** (the first releases of each branch with the fix for CVE-2026-109618 and CVE-2026-109619; PHP 8.1 and 8.2 are not supported).
 
 ## Installation
 
@@ -57,7 +57,8 @@ Each property on the client maps to a Brightcove API:
 | `$bc->ingest`         | Dynamic Ingest             | `$bc->ingest->ingest('123', [...])`                       |
 | `$bc->playback`       | Playback (CDN-delivered)   | `$bc->playback->getVideo('123')`                          |
 | `$bc->players`        | Players                    | `$bc->players->list()`                                    |
-| `$bc->experiences`    | In-Page Experiences        | `$bc->experiences->list()`                                |
+| `$bc->experiences`    | Classic In-Page Experiences | `$bc->experiences->list()`                              |
+| `$bc->sites`          | Gallery Sites / builder embeds | `$bc->sites->urls('site-id')`                         |
 | `$bc->live`           | Live                       | `$bc->live->createJob([...])`                             |
 
 The CMS API is further grouped into `videos`, `playlists`, `folders`, `subscriptions`, and `customFields` (e.g. `$bc->cms->playlists->list()`).
@@ -75,6 +76,25 @@ $bc->cms->videos->delete('123');
 $bc->cms->videos->sources('123');
 $bc->cms->videos->images('123');
 ```
+
+### CMS — folders
+
+```php
+$bc->cms->folders->list();
+$bc->cms->folders->get('folder-id');
+$bc->cms->folders->create(['name' => 'My Folder']);
+$bc->cms->folders->update('folder-id', ['name' => 'Renamed']);
+
+// Videos in a folder: the SECOND argument is query params (limit, offset, q,
+// sort, …); request options go in the THIRD argument.
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20, 'sort' => '-created_at']);
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20], ['account' => 'partner', 'timeout' => 30]);
+```
+
+> **Changed in 1.0:** `FoldersApi::listVideos()` used to take request options
+> as its second argument. Options now go in the third argument; anything passed
+> second is sent to the CMS API as a query parameter. Move `account`, `cache`
+> and `timeout` from the second argument to the third.
 
 ### Analytics
 
@@ -104,6 +124,25 @@ $bc->playback->getVideoByReferenceId('my-ref');
 $bc->playback->searchVideos(['q' => 'tags:featured']);
 ```
 
+### Gallery Sites (portals and builder embeds)
+
+`$bc->sites` wraps the Gallery sites API. Builder embeds (the modern `*_ipx`
+templates) are Gallery sites, so resolve their public embed URL with `urls()`:
+
+```php
+$sites = $bc->sites->list()->data['items'];
+
+// The first URL is the default builder-embed URL; custom domains follow.
+$urls = $bc->sites->urls('site-id', ['onlyActive' => true])->data;
+$embedUrl = $urls[0] ?? null;
+
+$bc->sites->publish('site-id');
+$bc->sites->unpublish('site-id');
+```
+
+Classic In-Page Experiences remain under `$bc->experiences`; the two products
+issue different records and must not be mixed.
+
 ## Working with responses
 
 Every call returns an immutable `Brightcove\Http\ApiResponse`:
@@ -130,6 +169,15 @@ Most methods accept an `$options` array as their final argument:
 
 ```php
 $bc->cms->videos->get('123', ['account' => 'partner', 'timeout' => 30]);
+```
+
+Methods that take query params (every `list`-style method, including
+`$bc->cms->folders->listVideos()`) accept them **before** `$options`, which
+always stays last:
+
+```php
+$bc->cms->folders->listVideos('folder-id', ['limit' => 20], ['account' => 'partner']);
+//                                       ^ query params      ^ request options
 ```
 
 ## Client options
