@@ -113,12 +113,17 @@ final class LabelsApi
     }
 
     /**
-     * Build a /labels/by_path/{path} URL. The hierarchy slashes in $path are
-     * significant and preserved; each segment is individually encoded.
+     * Build a /labels/by_path/{path} URL.
+     *
+     * The CMS API expects the label path itself after /labels/by_path, leading
+     * slash included, so the URL contains "by_path//Sports/Football/". Drop the
+     * leading slash and PATCH/DELETE answer NOT_FOUND for labels created
+     * through the API, even though GET /labels lists them. Each segment is
+     * encoded individually so the hierarchy slashes stay literal.
      */
     private function byPathUrl(string $path, array $options = []): string
     {
-        $segments = array_map('rawurlencode', array_filter(explode('/', $path), 'strlen'));
+        $segments = array_map('rawurlencode', explode('/', $path));
         return $this->url('/labels/by_path/' . implode('/', $segments), $options);
     }
 }

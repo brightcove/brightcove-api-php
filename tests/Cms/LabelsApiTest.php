@@ -56,8 +56,17 @@ final class LabelsApiTest extends ApiTestCase
         (new LabelsApi($mock))->update('/Sports/Football', ['new_label' => 'Soccer']);
 
         $this->assertSame('PATCH', $log[0]['method']);
-        $this->assertSame($this->cmsBase() . '/labels/by_path/Sports/Football', $log[0]['url']);
+        $this->assertSame($this->cmsBase() . '/labels/by_path//Sports/Football', $log[0]['url']);
         $this->assertSame('Soccer', $log[0]['body']['new_label']);
+    }
+
+    #[Test]
+    public function byPathKeepsTheLeadingSlashAndAnyTrailingSlash(): void
+    {
+        [$mock, $log] = $this->mockApiClient(['path' => '/Sports/Football/']);
+        (new LabelsApi($mock))->update('/Sports/Football/', ['new_label' => 'Soccer']);
+
+        $this->assertSame($this->cmsBase() . '/labels/by_path//Sports/Football/', $log[0]['url']);
     }
 
     #[Test]
@@ -77,7 +86,7 @@ final class LabelsApiTest extends ApiTestCase
         (new LabelsApi($mock))->delete('/Sports/Football');
 
         $this->assertSame('DELETE', $log[0]['method']);
-        $this->assertSame($this->cmsBase() . '/labels/by_path/Sports/Football', $log[0]['url']);
+        $this->assertSame($this->cmsBase() . '/labels/by_path//Sports/Football', $log[0]['url']);
         $this->assertFalse($log[0]['useCache']);
     }
 
@@ -88,7 +97,7 @@ final class LabelsApiTest extends ApiTestCase
         (new LabelsApi($mock))->delete('/News & Events/Live');
 
         $this->assertSame(
-            $this->cmsBase() . '/labels/by_path/News%20%26%20Events/Live',
+            $this->cmsBase() . '/labels/by_path//News%20%26%20Events/Live',
             $log[0]['url'],
         );
     }
